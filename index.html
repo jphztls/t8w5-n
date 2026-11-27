@@ -90,7 +90,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
 
 /* ============ Parametri ============ */
 const DEF = {
-  uw: 71, uh: 59, baseMode: "none", mx: 2.5, mt: 2, mb: 5, radius: 7,
+  uw: 80, uh: 61, baseMode: "none", mx: 2.5, mt: 2, mb: 5, radius: 7,
   bevS: 4, bevT: 3, bevB: 7, bevH: 3, shoulder: 0.6, dish: 1.2, dishSph: 0.35,
   az: 315, el: 50, amb: 0.45, shin: 12,
   grain: 0.5, grainSize: 0.35, seed: 7,
@@ -249,7 +249,7 @@ const PAGES = {
   sym: [["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], ["_", "\\", "|", "~", "<", ">", "£", "&", "°", "…"], ["123", "•", "§", "→", "←", "✓", "×", "÷", "±", "⌫"], ["ABC", "☺", " ", "⏎"]],
   emo: [["😀", "😂", "😊", "😍", "🤔", "😴", "😢", "😡", "👍", "🙏"], ["❤️", "🔥", "✨", "✅", "❌", "⭐", "☕", "🎵", "📌", "💡"], ["123", "📅", "⏰", "📷", "🎤", "📎", "→", "←", "✓", "⌫"], ["ABC", "☺", " ", "⏎"]],
 };
-const WIDE = { "⇧": 1.5, "⌫": 1.5, "123": 1.5, "ABC": 1.5, "#+=": 1.5, "⏎": 1.5, " ": 6 };
+const WIDE = { " ": 6 };   /* come JRN-1 v38: tutti i tasti 1 unità (flex-grow 1), spazio 6; ultima riga = 9 unità */
 let page = "abc", caps = 0, lastShift = 0, text = "";
 function labelFor(k) {
   if (k === " ") return { type: "none" };
@@ -370,7 +370,7 @@ function buildSide() {
   const t = document.createElement("div"); t.className = "gz-title"; t.textContent = "KCE-1 · editor keycap"; s.appendChild(t);
   const n = document.createElement("div"); n.className = "gz-note"; n.textContent = "Solo desktop. Tutto locale."; s.appendChild(n);
   h("Dimensione", "da iPhone");
-  const info = document.createElement("div"); info.className = "gz-fader gz-info"; info.textContent = "Tasto " + P.uw + " × " + P.uh + " pt: dettato da iPhone 12 mini in orizzontale (tastiera 712 × 241 pt, 10 tasti per riga). Non modificabile."; s.appendChild(info);
+  const info = document.createElement("div"); info.className = "gz-fader gz-info"; info.textContent = "Tasto " + P.uw + " × " + P.uh + " pt, misurato su iPhone 12 mini in orizzontale (JRN-1 v38). Non modificabile."; s.appendChild(info);
   slider(s, "Margine laterale", "mx", 0, 8, 0.25); slider(s, "Margine alto", "mt", 0, 8, 0.25); slider(s, "Margine basso", "mb", 0, 12, 0.25);
   h("Forma"); slider(s, "Raggio angoli", "radius", 0, 20, 0.5);
   slider(s, "Smusso laterale", "bevS", 0.5, 12, 0.25); slider(s, "Smusso alto", "bevT", 0.5, 12, 0.25); slider(s, "Fianco (basso)", "bevB", 0.5, 16, 0.25);
@@ -389,7 +389,7 @@ function buildSide() {
   h("Pressione"); slider(s, "Affondamento pt", "press", 0, 8, 0.25); slider(s, "Durata giù ms", "tDown", 0, 300, 5); slider(s, "Durata su ms", "tUp", 0, 400, 5);
   select(s, "Curva", "ease", [["cubic-bezier(.2,.8,.2,1)", "Frenata"], ["linear", "Lineare"], ["ease-in-out", "Dolce"], ["cubic-bezier(.3,1.6,.5,1)", "Rimbalzo"]]); check(s, "Tasti tenuti premuti", "hold");
   h("Esporta ZIP"); select(s, "Risoluzione", "expScale", [["2", "2x"], ["3", "3x"]]);
-  check(s, "Master a 9 parti", "expMaster"); check(s, "Tasto 1 unità", "exp1"); check(s, "Tasto 1,5 unità", "exp15"); check(s, "Tasto 6 unità", "exp6");
+  check(s, "Master a 9 parti", "expMaster"); check(s, "Tasto 1 unità", "exp1"); check(s, "Tasto largo ultima riga", "exp15"); check(s, "Spazio", "exp6");
   const b = document.createElement("div"); b.className = "gz-btns"; b.innerHTML = "<button id=bz class=gz-btn>SCARICA ZIP</button><button id=bl class='gz-btn gz-btn--secondary'>CARICA</button><button id=br class='gz-btn gz-btn--secondary'>RIPRISTINA</button><input id=fl type=file accept='.json' hidden>"; s.appendChild(b);
   const m = document.createElement("div"); m.className = "gz-note"; m.id = "exnote"; s.appendChild(m);
   $("bz").onclick = exportZip; $("bl").onclick = () => $("fl").click(); $("br").onclick = () => { P = JSON.parse(JSON.stringify(DEF)); buildSide(); schedule(); };
@@ -420,14 +420,14 @@ async function exportZip() {
   const sx = P.mx + Math.max(P.radius, P.bevS) + 1, st = P.mt + Math.max(P.radius, P.bevT) + 1, sb = P.mb + Math.max(P.radius, P.bevB) + 1;
   const sizes = []; const mw = Math.max(P.uw, 2 * sx + 16), mh = Math.max(P.uh, st + sb + 12);
   if (P.expMaster) sizes.push({ id: "master", w: mw, h: mh, nine: true });
-  if (P.exp1) sizes.push({ id: "1u", w: P.uw, h: P.uh }); if (P.exp15) sizes.push({ id: "1.5u", w: P.uw * 1.5, h: P.uh }); if (P.exp6) sizes.push({ id: "6u", w: P.uw * 6, h: P.uh });
+  if (P.exp1) sizes.push({ id: "1u", w: P.uw, h: P.uh }); if (P.exp15) sizes.push({ id: "1.5u", w: P.uw * 10 / 9, h: P.uh, use: "123, ☺, ⏎ ultima riga (1/9 della riga)" }); if (P.exp6) sizes.push({ id: "6u", w: P.uw * 60 / 9, h: P.uh, use: "spazio (6/9 della riga)" });
   const files = [], list = [], a = P.az * Math.PI / 180, lx = Math.sin(a), ly = -Math.cos(a), o = Math.max(0.5, P.lh * 0.9);
   const oldS = SP;
   for (const th of ["light", "dark"]) for (const sz of sizes) {
     const cap = renderCap(sz.w, sz.h, S, th, { type: "none" }, 11), base = P.baseMode === "none" ? null : renderBase(sz.w, sz.h, S, th);
     const fc = "cap-" + th + "-" + sz.id + ".png", fb = base ? "base-" + th + "-" + sz.id + ".png" : null;
     files.push({ name: fc, data: await toPng(cap) }); if (base) files.push({ name: fb, data: await toPng(base) });
-    list.push({ theme: th, size: sz.id, cap: fc, base: fb, px: [cap.width, cap.height], pt: [+(cap.width / S).toFixed(2), +(cap.height / S).toFixed(2)], nineSlice: !!sz.nine });
+    list.push({ theme: th, size: sz.id, cap: fc, base: fb, px: [cap.width, cap.height], pt: [+(cap.width / S).toFixed(2), +(cap.height / S).toFixed(2)], nineSlice: !!sz.nine, use: sz.use || (sz.id === "1u" ? "lettere e tasti 1/10 della riga" : undefined) });
   }
   const emb = (th) => { const sg = P.lmode === "deboss" ? -1 : 1; return P.lmode === "emboss" || P.lmode === "deboss" ? (lx * o * sg).toFixed(2) + "px " + (ly * o * sg).toFixed(2) + "px 0 rgba(255,255,255," + (th === "dark" ? 0.28 : 0.85) + "), " + (-lx * o * sg).toFixed(2) + "px " + (-ly * o * sg).toFixed(2) + "px 0 rgba(0,0,0," + (th === "dark" ? 0.9 : 0.35) + ")" : "none"; };
   const slicePx = [st, sx, sb, sx].map((v) => Math.round(v * S)), slicePt = slicePx.map((v) => +(v / S).toFixed(3));
