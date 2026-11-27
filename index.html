@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KCE-1</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#000000">
+<style>
+:root { --bg: #fff; --ink: #000; font: 400 13px/16px "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body[data-theme="dark"] { --bg: #000; --ink: #fff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body { display: grid; grid-template-columns: 400px 1fr; }
+button, select, input { font: inherit; color: var(--ink); }
+button { background: transparent; border: 1px solid var(--ink); padding: 4px 10px; cursor: pointer; border-radius: 0; }
+button:active, button.on { background: var(--ink); color: var(--bg); }
+select, input[type=number], input[type=text] { background: transparent; border: 1px solid var(--ink); padding: 2px 4px; border-radius: 0; }
+input[type=range] { accent-color: var(--ink); width: 100%; margin: 0; }
+input[type=color] { width: 44px; height: 22px; padding: 0; border: 1px solid var(--ink); background: transparent; }
+#side { overflow-y: auto; padding: 14px 14px 40px; height: 100vh; }
+#side h1 { font: 700 14px/16px inherit; margin: 0 0 4px; }
+#side h2 { font: 700 13px/16px inherit; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .04em; border-top: 1px solid var(--ink); padding-top: 8px; }
+.row { display: grid; grid-template-columns: 150px 1fr 56px; gap: 8px; align-items: center; margin: 5px 0; }
+.row.sel { grid-template-columns: 150px 1fr; }
+.row.col { grid-template-columns: 150px 1fr; }
+.row label { white-space: nowrap; }
+.row input[type=number] { width: 56px; }
+.note { opacity: .7; margin: 6px 0; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+#main { height: 100vh; overflow: auto; padding: 14px 20px 40px; }
+#bar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+#bar .sp { flex: 1; }
+#stage { display: flex; gap: 40px; padding: 22px 28px 14px; margin-bottom: 18px; align-items: flex-start; }
+#stage .cell { text-align: center; }
+#stage .cap { margin-top: 8px; }
+.kk { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+.kk canvas { position: absolute; left: 0; top: 0; display: block; }
+.kk canvas.cp { will-change: transform; }
+#kbwrap { padding: 16px 20px 20px; display: inline-block; }
+#ed { white-space: pre-wrap; font: 400 16px/20px "Helvetica Neue", Helvetica, Arial, sans-serif; min-height: 44px; margin-bottom: 14px; padding: 0 2px; }
+#ed i { display: inline-block; width: 1px; height: 16px; background: currentColor; vertical-align: -2px; }
+.krow { display: flex; }
+.stat { opacity: .6; }
+</style>
+</head>
+<body data-theme="light">
+<div id="side"></div>
+<div id="main">
+  <div id="bar">
+    <button id="thL">CHIARO</button><button id="thD">SCURO</button>
+    <span class="sp"></span>
+    <span class="stat" id="stat"></span>
+    <label>anteprima <select id="zoom"><option value="1">100%</option><option value="1.5">150%</option></select></label>
+  </div>
+  <div id="stage"></div>
+  <div id="kbwrap"><div id="ed"></div><div id="kb"></div></div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+/* ============ Parametri ============ */
+const DEF = {
+  uw: 74, uh: 54, mx: 2.5, mt: 2, mb: 5, radius: 7,
+  bevS: 4, bevT: 3, bevB: 7, bevH: 3, shoulder: 0.6, dish: 1.2, dishSph: 0.35,
+  az: 315, el: 50, amb: 0.45, shin: 12,
+  grain: 0.5, grainSize: 0.35, seed: 7,
+  lmode: "print", lsize: 20, lweight: "400", lh: 0.5,
+  shAmt: 0.35, shBlur: 3, shDist: 1.5,
+  press: 3, tDown: 40, tUp: 110, ease: "cubic-bezier(.2,.8,.2,1)", hold: false,
+  expScale: 3, expMaster: true, exp1: true, exp15: true, exp6: true,
+  light: { cap: "#ececec", lab: "#111111", bg: "#ffffff", well: "#b4b4b4", contrast: 1, spec: 0.25 },
+  dark: { cap: "#1d1d1d", lab: "#f2f2f2", bg: "#000000", well: "#060606", contrast: 1.3, spec: 0.3 },
+};
+let P = JSON.parse(JSON.stringify(DEF));
+(function load() { const s = store.get("kce-p", null); if (s) merge(P, s); })();
+function merge(dst, src) { for (const k in src) { if (src[k] && typeof src[k] === "object") { dst[k] = dst[k] || {}; merge(dst[k], src[k]); } else if (k in dst || k === "light" || k === "dark") dst[k] = src[k]; } }
+let TH = store.get("kce-th", "light");
+
+/* ============ Rumore PBT (tile) ============ */
+const gc = { key: "", tile: null };
+function grainTile(S) {
+  const key = S + "|" + P.grainSize + "|" + P.seed; if (gc.key === key) return gc.tile;
+  const N = 256, a = new Float32Array(N * N); let s = Math.imul(P.seed + 1, 2654435761) >>> 0 || 1;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  for (let i = 0; i < a.length; i++) a[i] = rnd() + rnd() + rnd() - 1.5;
+  const r = Math.max(0, Math.round(P.grainSize * S * 0.7)), t = new Float32Array(N * N);
+  for (let pass = 0; pass < 2 && r > 0; pass++) {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let sum = 0; for (let k = -r; k <= r; k++) sum += a[y * N + ((x + k) & 255)]; t[y * N + x] = sum / (2 * r + 1); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let sum = 0; for (let k = -r; k <= r; k++) sum += t[((y + k) & 255) * N + x]; a[y * N + x] = sum / (2 * r + 1); }
+  }
+  let m = 0, v = 0; for (const x of a) m += x; m /= a.length; for (const x of a) v += (x - m) * (x - m); const sd = Math.sqrt(v / a.length) || 1;
+  for (let i = 0; i < a.length; i++) a[i] = (a[i] - m) / sd;
+  gc.key = key; gc.tile = a; return a;
+}
+
+/* ============ Etichette ============ */
+const ICON = {
+  "⇧": { w: 30, h: 20, d: "M9.5 18.5 V10.5 H3.5 L15 1.5 L26.5 10.5 H20.5 V18.5 Z" },
+  "⌫": { w: 40, h: 20, d: "M10.5 1.5 H38.5 V18.5 H10.5 L1.5 10 Z M19.5 6 L28.5 14 M28.5 6 L19.5 14" },
+  "⏎": { w: 36, h: 20, d: "M34.5 1.5 V12.5 H3.5 M9.5 6.5 L3.5 12.5 L9.5 18.5" },
+};
+const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const EMOJI = /\p{Emoji_Presentation}|️/u;
+function boxBlur(a, w, h, r) {
+  const t = new Float32Array(a.length), n = 2 * r + 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -r; k <= r; k++) s += a[y * w + clamp(x + k, 0, w - 1)]; t[y * w + x] = s / n; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -r; k <= r; k++) s += t[clamp(y + k, 0, h - 1) * w + x]; a[y * w + x] = s / n; }
+}
+/* lab: { type: "none"|"text"|"icon"|"emoji", text, fill } */
+function drawLabelMask(W, H, S, lab, cx, cy) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.strokeStyle = "#fff";
+  if (lab.type === "text") {
+    const small = [...lab.text].length > 1;
+    g.font = P.lweight + " " + (P.lsize * (small ? 0.75 : 1) * S) + "px " + FONT; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(lab.text, cx, cy + P.lsize * S * 0.04);
+  } else if (lab.type === "icon") {
+    const ic = ICON[lab.text], ih = P.lsize * S * 0.8, sc = ih / 20;
+    g.save(); g.translate(cx - ic.w * sc / 2, cy - ih / 2); g.scale(sc, sc); g.lineWidth = Math.max(1, S * 1.1 * P.lsize / 20) / sc; g.lineJoin = "miter";
+    const p = new Path2D(ic.d); if (lab.fill) g.fill(p); g.stroke(p); g.restore();
+  }
+  const d = g.getImageData(0, 0, W, H).data, m = new Float32Array(W * H);
+  for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] / 255;
+  return m;
+}
+
+/* ============ Render del tasto (heightfield + Phong su CPU) ============ */
+function lightVec() {
+  const a = P.az * Math.PI / 180, e = P.el * Math.PI / 180;
+  return [Math.sin(a) * Math.cos(e), -Math.cos(a) * Math.cos(e), Math.sin(e)];
+}
+function renderCap(wPt, hPt, S, th, lab, seedOff) {
+  const T = P[th], W = Math.round(wPt * S), H = Math.round(hPt * S);
+  const x0 = P.mx * S, x1 = W - P.mx * S, y0 = P.mt * S, y1 = H - P.mb * S;
+  const bs = Math.max(1, P.bevS * S), bt = Math.max(1, P.bevT * S), bb = Math.max(1, P.bevB * S);
+  let tx0 = x0 + bs, tx1 = x1 - bs, ty0 = y0 + bt, ty1 = y1 - bb;
+  if (tx1 - tx0 < 2) { const m = (tx0 + tx1) / 2; tx0 = m - 1; tx1 = m + 1; }
+  if (ty1 - ty0 < 2) { const m = (ty0 + ty1) / 2; ty0 = m - 1; ty1 = m + 1; }
+  const rad = Math.max(0.5, Math.min(P.radius * S, (x1 - x0) / 2, (y1 - y0) / 2));
+  const Hb = P.bevH * S, dishD = P.dish * S, q = P.shoulder, sph = P.dishSph;
+  const gAmp = P.grain * 0.4 * P.grainSize * S, G = grainTile(S), ox = (seedOff * 97) & 255, oy = (seedOff * 53) & 255;
+  const hw = (tx1 - tx0) / 2, hh = (ty1 - ty0) / 2, cx = (tx0 + tx1) / 2, cy = (ty0 + ty1) / 2;
+  const fcx = (x0 + x1) / 2, fcy = (y0 + y1) / 2, fhw = (x1 - x0) / 2, fhh = (y1 - y0) / 2;
+  const Ht = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const py = y + 0.5, dy = py < ty0 ? (ty0 - py) / bt : py > ty1 ? (py - ty1) / bb : 0, ny = clamp((py - cy) / hh, -1, 1);
+    for (let x = 0; x < W; x++) {
+      const px = x + 0.5, dx = px < tx0 ? (tx0 - px) / bs : px > tx1 ? (px - tx1) / bs : 0;
+      const u = Math.min(1, Math.hypot(dx, dy)), prof = (1 - q) * (1 - u) + q * Math.sqrt(1 - u * u);
+      const nx = clamp((px - cx) / hw, -1, 1), r2 = Math.min(1, nx * nx + sph * ny * ny);
+      Ht[y * W + x] = Hb * prof + dishD * (r2 - 1) + gAmp * G[((y + oy) & 255) * 256 + ((x + ox) & 255)];
+    }
+  }
+  /* etichetta: maschera */
+  let mask = null;
+  if (lab.type === "text" || lab.type === "icon") mask = drawLabelMask(W, H, S, lab, cx, cy);
+  if (mask && (P.lmode === "emboss" || P.lmode === "deboss")) {
+    const sm = Float32Array.from(mask); boxBlur(sm, W, H, Math.max(1, Math.round(S * 0.35))); boxBlur(sm, W, H, Math.max(1, Math.round(S * 0.35)));
+    const sg = (P.lmode === "emboss" ? 1 : -1) * P.lh * S;
+    for (let i = 0; i < Ht.length; i++) Ht[i] += sg * sm[i];
+  }
+  /* shading */
+  const out = new ImageData(W, H), od = out.data, L = lightVec(), Hv = (() => { const v = [L[0], L[1], L[2] + 1], n = Math.hypot(...v); return [v[0] / n, v[1] / n, v[2] / n]; })();
+  const alb = hex(T.cap), lc = hex(T.lab), amb = P.amb, kflat = amb + (1 - amb) * L[2], specAmt = T.spec, shin = P.shin, ct = T.contrast;
+  for (let y = 0; y < H; y++) {
+    const py = y + 0.5;
+    for (let x = 0; x < W; x++) {
+      const px = x + 0.5, qx = Math.abs(px - fcx) - (fhw - rad), qy = Math.abs(py - fcy) - (fhh - rad);
+      const sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad, al = clamp(0.5 - sd, 0, 1);
+      if (al <= 0) continue;
+      const i = y * W + x, xl = Math.max(x - 1, 0), xr = Math.min(x + 1, W - 1), yu = Math.max(y - 1, 0), yd = Math.min(y + 1, H - 1);
+      const gx = (Ht[y * W + xr] - Ht[y * W + xl]) / (xr - xl), gy = (Ht[yd * W + x] - Ht[yu * W + x]) / (yd - yu), il = 1 / Math.hypot(gx, gy, 1);
+      const nx = -gx * il, ny = -gy * il, nz = il;
+      const nl = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+      let k = (amb + (1 - amb) * nl) / kflat; k = 1 + (k - 1) * ct;
+      const sp = specAmt * Math.pow(Math.max(0, nx * Hv[0] + ny * Hv[1] + nz * Hv[2]), shin) * 255;
+      let r = alb[0], g = alb[1], b = alb[2];
+      if (mask && P.lmode === "print") {
+        let m = mask[i] * 0.94; m *= clamp(1 - 0.1 * G[(((y + oy) & 255) * 256) + ((x + ox) & 255)], 0.6, 1);
+        r += (lc[0] - r) * m; g += (lc[1] - g) * m; b += (lc[2] - b) * m;
+      }
+      od[i * 4] = clamp(r * k + sp, 0, 255); od[i * 4 + 1] = clamp(g * k + sp, 0, 255); od[i * 4 + 2] = clamp(b * k + sp, 0, 255); od[i * 4 + 3] = al * 255;
+    }
+  }
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const cg = c.getContext("2d"); cg.putImageData(out, 0, 0);
+  if (lab.type === "emoji") { cg.font = (P.lsize * 0.9 * S) + "px " + FONT; cg.textAlign = "center"; cg.textBaseline = "middle"; cg.fillText(lab.text, cx, cy + P.lsize * S * 0.05); }
+  return c;
+}
+function rrPath(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function renderBase(wPt, hPt, S, th) {
+  const T = P[th], W = Math.round(wPt * S), H = Math.round(hPt * S), c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+  const x0 = P.mx * S, y0 = P.mt * S, fw = W - 2 * P.mx * S, fh = H - (P.mt + P.mb) * S, r = Math.min(P.radius * S, fw / 2, fh / 2);
+  const a = P.az * Math.PI / 180, lx = Math.sin(a), ly = -Math.cos(a);
+  g.save(); g.shadowColor = "rgba(0,0,0," + P.shAmt + ")"; g.shadowBlur = P.shBlur * S; g.shadowOffsetX = -lx * P.shDist * S + 20000; g.shadowOffsetY = -ly * P.shDist * S;
+  g.fillStyle = "#000"; g.translate(-20000, 0); rrPath(g, x0, y0, fw, fh, r); g.fill(); g.restore();
+  const gr = 0.4 * S; g.save(); rrPath(g, x0 - gr, y0 - gr, fw + 2 * gr, fh + 2 * gr, r + gr); g.fillStyle = T.well; g.fill(); g.clip();
+  const grad = g.createLinearGradient(0, y0, 0, y0 + 8 * S); grad.addColorStop(0, "rgba(0,0,0,.45)"); grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad; g.fillRect(0, y0, W, 8 * S); g.restore();
+  return c;
+}
+
+/* ============ Cache dei tasti (anteprima) ============ */
+const SP = () => Math.min(3, window.devicePixelRatio || 1) * ZOOM;
+let ZOOM = 1; const kcache = new Map(); let seedN = 0;
+function labId(l) { return l.type + (l.text || "") + (l.fill ? "f" : ""); }
+function getKey(wPt, hPt, lab, th) {
+  const key = [th, wPt.toFixed(2), hPt, labId(lab)].join("|");
+  let v = kcache.get(key);
+  if (!v) { v = { cap: renderCap(wPt, hPt, SP(), th, lab, (kcache.size * 7 + 3)), base: renderBase(wPt, hPt, SP(), th) }; kcache.set(key, v); }
+  return v;
+}
+
+/* ============ Tastiera di JRN-1 ============ */
+const PAGES = {
+  abc: [["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], ["a", "s", "d", "f", "g", "h", "j", "k", "l", "'"], ["⇧", "z", "x", "c", "v", "b", "n", "m", ",", "⌫"], ["123", "☺", " ", "⏎"]],
+  num: [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], ["à", "è", "é", "ì", "ò", "ù", "-", "/", ":", ";"], ["#+=", ".", "?", "!", "(", ")", "\"", "@", "€", "⌫"], ["ABC", "☺", " ", "⏎"]],
+  sym: [["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], ["_", "\\", "|", "~", "<", ">", "£", "&", "°", "…"], ["123", "•", "§", "→", "←", "✓", "×", "÷", "±", "⌫"], ["ABC", "☺", " ", "⏎"]],
+  emo: [["😀", "😂", "😊", "😍", "🤔", "😴", "😢", "😡", "👍", "🙏"], ["❤️", "🔥", "✨", "✅", "❌", "⭐", "☕", "🎵", "📌", "💡"], ["123", "📅", "⏰", "📷", "🎤", "📎", "→", "←", "✓", "⌫"], ["ABC", "☺", " ", "⏎"]],
+};
+const WIDE = { "⇧": 1.5, "⌫": 1.5, "123": 1.5, "ABC": 1.5, "#+=": 1.5, "⏎": 1.5, " ": 6 };
+let page = "abc", caps = 0, lastShift = 0, text = "";
+function labelFor(k) {
+  if (k === " ") return { type: "none" };
+  if (ICON[k]) return { type: "icon", text: k, fill: k === "⇧" && caps > 0 };
+  if (EMOJI.test(k)) return { type: "emoji", text: k };
+  return { type: "text", text: page === "abc" && caps && /^[a-z]$/.test(k) ? k.toUpperCase() : k };
+}
+function pressTransform(down) { return "translateY(" + (down ? P.press * ZOOM : 0) + "px)"; }
+function setDown(el, down) {
+  const cp = el.querySelector("canvas.cp"); if (!cp) return; if (down) el.dataset.dn = "1"; else delete el.dataset.dn;
+  cp.style.transition = "transform " + (down ? P.tDown : P.tUp) + "ms " + P.ease;
+  cp.style.transform = pressTransform(down || P.hold);
+}
+function fillKey(el, wPt, hPt, lab) {
+  const v = getKey(wPt, hPt, lab, TH), dpr = Math.min(3, window.devicePixelRatio || 1);
+  for (const [cls, src] of [["bs", v.base], ["cp", v.cap]]) {
+    let c = el.querySelector("canvas." + cls); if (!c) { c = document.createElement("canvas"); c.className = cls; el.appendChild(c); }
+    c.width = src.width; c.height = src.height; c.style.width = (src.width / dpr) + "px"; c.style.height = (src.height / dpr) + "px";
+    c.getContext("2d").drawImage(src, 0, 0);
+  }
+  el.style.width = (wPt * ZOOM) + "px"; el.style.height = (hPt * ZOOM) + "px";
+  const cp = el.querySelector("canvas.cp"); cp.style.transform = pressTransform(el.dataset.dn || (P.hold && !el.dataset.stage));
+}
+function buildKb() {
+  const kb = $("kb"); kb.innerHTML = ""; const rowW = 10 * P.uw;
+  PAGES[page].forEach((row) => {
+    const r = document.createElement("div"); r.className = "krow"; const sum = row.reduce((s, k) => s + (WIDE[k] || 1), 0);
+    row.forEach((k) => { const el = document.createElement("div"); el.className = "kk"; el.dataset.k = k; el.dataset.w = rowW * (WIDE[k] || 1) / sum; r.appendChild(el); });
+    kb.appendChild(r);
+  });
+  drawKb();
+}
+function drawKb() {
+  for (const el of $("kb").querySelectorAll(".kk")) fillKey(el, +el.dataset.w, P.uh, labelFor(el.dataset.k));
+  $("ed").innerHTML = "";
+  const t = document.createTextNode(text); $("ed").appendChild(t); const cur = document.createElement("i"); $("ed").appendChild(cur);
+  $("kbwrap").style.background = P[TH].bg;
+}
+function press(k) {
+  if (k === "⇧") { const now = performance.now(); caps = caps ? (now - lastShift < 320 && caps === 1 ? 2 : 0) : 1; lastShift = now; drawKb(); return; }
+  if (["123", "ABC", "#+=", "☺"].includes(k)) { page = k === "123" ? "num" : k === "#+=" ? "sym" : k === "☺" ? (page === "emo" ? "abc" : "emo") : "abc"; buildKb(); return; }
+  if (k === "⌫") text = [...text].slice(0, -1).join(""); else if (k === "⏎") text += "\n";
+  else { let ch = k; if (page === "abc" && caps && /^[a-z]$/.test(k)) ch = k.toUpperCase(); text += ch; if (caps === 1) caps = 0; }
+  if (page === "abc" && caps !== 2) caps = (!text.trim() || /[.!?]\s+$/.test(text) || /\n$/.test(text)) ? 1 : 0;
+  drawKb();
+}
+let downEl = null;
+function releaseDown() { if (downEl) { setDown(downEl, false); downEl = null; } }
+$("kb").addEventListener("pointerdown", (e) => {
+  const el = e.target.closest(".kk"); if (!el) return; e.preventDefault(); releaseDown(); downEl = el; setDown(el, true); press(el.dataset.k);
+});
+document.addEventListener("pointerup", releaseDown); document.addEventListener("pointercancel", releaseDown);
+document.addEventListener("keydown", (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test((e.target.tagName || "")) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  let k = e.key === "Backspace" ? "⌫" : e.key === "Enter" ? "⏎" : e.key === "Shift" ? "⇧" : e.key.length === 1 ? e.key.toLowerCase() : null; if (!k) return;
+  if (e.key.length === 1 && e.key !== " " && e.key !== e.key.toLowerCase()) k = e.key.toLowerCase();
+  const el = [...$("kb").querySelectorAll(".kk")].find((x) => x.dataset.k === k); if (!el) return; e.preventDefault(); setDown(el, true); press(k);
+  const el2 = [...$("kb").querySelectorAll(".kk")].find((x) => x.dataset.k === k); if (el2) setDown(el2, true);
+  window.__kd = el2 || el;
+});
+document.addEventListener("keyup", () => { if (window.__kd) { setDown(window.__kd, false); window.__kd = null; } });
+
+/* ============ Stage: normale / premuto / prova ============ */
+function drawStage() {
+  const st = $("stage"); st.innerHTML = ""; st.style.background = P[TH].bg;
+  [["normale", false, false], ["premuto", true, false], ["prova (clic)", false, true]].forEach(([name, held, live]) => {
+    const cell = document.createElement("div"); cell.className = "cell"; const el = document.createElement("div"); el.className = "kk"; el.dataset.stage = "1";
+    el.style.zoom = 1; cell.appendChild(el); const cap = document.createElement("div"); cap.className = "cap"; cap.textContent = name; cell.appendChild(cap); st.appendChild(cell);
+    fillKey(el, P.uw, P.uh, { type: "text", text: "a" });
+    const cp = el.querySelector("canvas.cp"); cp.style.transform = pressTransform(held);
+    if (live) {
+      el.addEventListener("pointerdown", (e) => { e.preventDefault(); setDown(el, true); const up = () => { setDown(el, false); document.removeEventListener("pointerup", up); }; document.addEventListener("pointerup", up); });
+    }
+  });
+}
+
+/* ============ Render completo (debounce) ============ */
+let rq = 0;
+function schedule() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; renderAll(); }); }
+function renderAll() {
+  const t0 = performance.now(); kcache.clear(); document.body.dataset.theme = TH; store.set("kce-p", P); store.set("kce-th", TH);
+  drawStage(); buildKb();
+  $("thL").classList.toggle("on", TH === "light"); $("thD").classList.toggle("on", TH === "dark");
+  $("stat").textContent = "render " + Math.round(performance.now() - t0) + " ms" + (P.press > P.mb + 0.01 ? " · affondamento > margine basso: il tasto verrà tagliato" : "");
+}
+
+/* ============ Pannello comandi ============ */
+function slider(parent, label, k, min, max, step, th) {
+  const row = document.createElement("div"); row.className = "row"; const get = () => (th ? P[TH][k] : P[k]), set = (v) => { if (th) P[TH][k] = v; else P[k] = v; };
+  row.innerHTML = "<label></label><input type=range><input type=number>"; row.firstChild.textContent = label;
+  const r = row.children[1], n = row.children[2]; r.min = n.min = min; r.max = n.max = max; r.step = n.step = step; r.value = n.value = get();
+  const on = (src) => { const v = parseFloat(src.value); if (isNaN(v)) return; set(v); r.value = n.value = v; schedule(); };
+  r.addEventListener("input", () => on(r)); n.addEventListener("change", () => on(n)); parent.appendChild(row); row._refresh = () => { r.value = n.value = get(); }; return row;
+}
+function select(parent, label, k, opts) {
+  const row = document.createElement("div"); row.className = "row sel"; row.innerHTML = "<label></label><select></select>"; row.firstChild.textContent = label;
+  const s = row.children[1]; opts.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o); }); s.value = P[k];
+  s.addEventListener("change", () => { P[k] = s.value; schedule(); }); parent.appendChild(row); return row;
+}
+function colorRow(parent, label, k) {
+  const row = document.createElement("div"); row.className = "row col"; row.innerHTML = "<label></label><input type=color>"; row.firstChild.textContent = label;
+  const c = row.children[1]; c.value = P[TH][k]; c.addEventListener("input", () => { P[TH][k] = c.value; schedule(); }); row._refresh = () => { c.value = P[TH][k]; }; parent.appendChild(row); return row;
+}
+function check(parent, label, k) {
+  const row = document.createElement("div"); row.className = "row col"; row.innerHTML = "<label></label><input type=checkbox style='justify-self:start'>"; row.firstChild.textContent = label;
+  const c = row.children[1]; c.checked = !!P[k]; c.addEventListener("change", () => { P[k] = c.checked; schedule(); }); parent.appendChild(row); return row;
+}
+const themed = [];
+function buildSide() {
+  const s = $("side"); s.innerHTML = ""; themed.length = 0;
+  const h = (t) => { const e = document.createElement("h2"); e.textContent = t; s.appendChild(e); };
+  const t = document.createElement("h1"); t.textContent = "KCE-1 · editor keycap"; s.appendChild(t);
+  const n = document.createElement("div"); n.className = "note"; n.textContent = "Solo desktop. Tutto locale. Modelli il tasto, provi la pressione, esporti uno ZIP per JRN-1."; s.appendChild(n);
+  h("Dimensione"); slider(s, "Larghezza unità pt", "uw", 40, 120, 1); slider(s, "Altezza tasto pt", "uh", 30, 90, 1);
+  slider(s, "Margine laterale", "mx", 0, 8, 0.25); slider(s, "Margine alto", "mt", 0, 8, 0.25); slider(s, "Margine basso", "mb", 0, 12, 0.25);
+  h("Forma"); slider(s, "Raggio angoli", "radius", 0, 20, 0.5);
+  slider(s, "Smusso laterale", "bevS", 0.5, 12, 0.25); slider(s, "Smusso alto", "bevT", 0.5, 12, 0.25); slider(s, "Fianco (basso)", "bevB", 0.5, 16, 0.25);
+  slider(s, "Altezza smusso", "bevH", 0, 10, 0.1); slider(s, "Spalla (liscia/tonda)", "shoulder", 0, 1, 0.05);
+  slider(s, "Concavità", "dish", 0, 5, 0.1); slider(s, "Concavità: cilindro→sfera", "dishSph", 0, 1, 0.05);
+  h("Luce"); slider(s, "Direzione °", "az", 0, 359, 1); slider(s, "Elevazione °", "el", 15, 85, 1); slider(s, "Luce ambiente", "amb", 0, 0.9, 0.01);
+  slider(s, "Lucentezza (ampia→stretta)", "shin", 2, 60, 1);
+  let r = slider(s, "Contrasto", "contrast", 0.2, 3, 0.05, true); themed.push(r); r = slider(s, "Riflesso", "spec", 0, 1, 0.01, true); themed.push(r);
+  h("Texture PBT"); slider(s, "Quantità", "grain", 0, 1, 0.01); slider(s, "Grana pt", "grainSize", 0.15, 1.2, 0.05); slider(s, "Seme", "seed", 0, 99, 1);
+  h("Etichetta (Helvetica)"); select(s, "Modo", "lmode", [["print", "Stampata"], ["emboss", "In rilievo"], ["deboss", "Incisa"], ["none", "Nessuna"]]);
+  slider(s, "Dimensione pt", "lsize", 8, 36, 0.5); select(s, "Peso", "lweight", [["300", "Light"], ["400", "Regular"], ["500", "Medium"], ["700", "Bold"]]); slider(s, "Altezza rilievo pt", "lh", 0.1, 1.5, 0.05);
+  themed.push(colorRow(s, "Colore stampa", "lab"));
+  h("Colori (tema in modifica)"); themed.push(colorRow(s, "Tasto", "cap")); themed.push(colorRow(s, "Pozzetto", "well")); themed.push(colorRow(s, "Sfondo", "bg"));
+  h("Ombra"); slider(s, "Intensità", "shAmt", 0, 1, 0.01); slider(s, "Sfocatura pt", "shBlur", 0, 10, 0.25); slider(s, "Distanza pt", "shDist", 0, 6, 0.25);
+  h("Pressione"); slider(s, "Affondamento pt", "press", 0, 8, 0.25); slider(s, "Durata giù ms", "tDown", 0, 300, 5); slider(s, "Durata su ms", "tUp", 0, 400, 5);
+  select(s, "Curva", "ease", [["cubic-bezier(.2,.8,.2,1)", "Frenata"], ["linear", "Lineare"], ["ease-in-out", "Dolce"], ["cubic-bezier(.3,1.6,.5,1)", "Rimbalzo"]]); check(s, "Tieni premuti i tasti", "hold");
+  h("Esporta ZIP"); select(s, "Risoluzione", "expScale", [["2", "2x"], ["3", "3x"]]);
+  check(s, "Master a 9 parti", "expMaster"); check(s, "Tasto 1 unità", "exp1"); check(s, "Tasto 1,5 unità", "exp15"); check(s, "Tasto 6 unità", "exp6");
+  const b = document.createElement("div"); b.className = "btns"; b.innerHTML = "<button id=bz>SCARICA ZIP</button><button id=bl>CARICA IMPOSTAZIONI</button><button id=br>RIPRISTINA</button><input id=fl type=file accept='.json' hidden>"; s.appendChild(b);
+  const m = document.createElement("div"); m.className = "note"; m.id = "exnote"; s.appendChild(m);
+  $("bz").onclick = exportZip; $("bl").onclick = () => $("fl").click(); $("br").onclick = () => { P = JSON.parse(JSON.stringify(DEF)); buildSide(); schedule(); };
+  $("fl").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); merge(P, j.params || j); buildSide(); schedule(); } catch (err) { alert("File non valido"); } };
+}
+$("thL").onclick = () => { TH = "light"; buildSide(); schedule(); }; $("thD").onclick = () => { TH = "dark"; buildSide(); schedule(); };
+$("zoom").onchange = () => { ZOOM = parseFloat($("zoom").value); schedule(); };
+
+/* ============ Esportazione ============ */
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8) => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, f.data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(c.buffer, nm); off += 30 + nm.length + f.data.length;
+  }
+  const cs = cen.reduce((s, b) => s + b.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type: "application/zip" });
+}
+const toPng = (c) => new Promise((res) => c.toBlob(async (b) => res(new Uint8Array(await b.arrayBuffer())), "image/png"));
+async function exportZip() {
+  const S = parseFloat(P.expScale), note = $("exnote"); note.textContent = "Genero…";
+  const sx = P.mx + Math.max(P.radius, P.bevS) + 1, st = P.mt + Math.max(P.radius, P.bevT) + 1, sb = P.mb + Math.max(P.radius, P.bevB) + 1;
+  const sizes = []; const mw = Math.max(P.uw, 2 * sx + 16), mh = Math.max(P.uh, st + sb + 12);
+  if (P.expMaster) sizes.push({ id: "master", w: mw, h: mh, nine: true });
+  if (P.exp1) sizes.push({ id: "1u", w: P.uw, h: P.uh }); if (P.exp15) sizes.push({ id: "1.5u", w: P.uw * 1.5, h: P.uh }); if (P.exp6) sizes.push({ id: "6u", w: P.uw * 6, h: P.uh });
+  const files = [], list = [], a = P.az * Math.PI / 180, lx = Math.sin(a), ly = -Math.cos(a), o = Math.max(0.5, P.lh * 0.9);
+  const oldS = SP;
+  for (const th of ["light", "dark"]) for (const sz of sizes) {
+    const cap = renderCap(sz.w, sz.h, S, th, { type: "none" }, 11), base = renderBase(sz.w, sz.h, S, th);
+    const fc = "cap-" + th + "-" + sz.id + ".png", fb = "base-" + th + "-" + sz.id + ".png";
+    files.push({ name: fc, data: await toPng(cap) }, { name: fb, data: await toPng(base) });
+    list.push({ theme: th, size: sz.id, cap: fc, base: fb, px: [cap.width, cap.height], pt: [+(cap.width / S).toFixed(2), +(cap.height / S).toFixed(2)], nineSlice: !!sz.nine });
+  }
+  const emb = (th) => { const sg = P.lmode === "deboss" ? -1 : 1; return P.lmode === "emboss" || P.lmode === "deboss" ? (lx * o * sg).toFixed(2) + "px " + (ly * o * sg).toFixed(2) + "px 0 rgba(255,255,255," + (th === "dark" ? 0.28 : 0.85) + "), " + (-lx * o * sg).toFixed(2) + "px " + (-ly * o * sg).toFixed(2) + "px 0 rgba(0,0,0," + (th === "dark" ? 0.9 : 0.35) + ")" : "none"; };
+  const slicePx = [st, sx, sb, sx].map((v) => Math.round(v * S)), slicePt = slicePx.map((v) => +(v / S).toFixed(3));
+  const json = {
+    name: "KCE-1 keycaps", version: 1, generated: new Date().toISOString().slice(0, 10),
+    scale: S, note: "Le immagini cap-* sono la calotta, base-* il pozzetto/ombra fisso sotto. Stessa dimensione: sovrapporle. Premuto = spostare la calotta in basso di press.dy.",
+    unit: { widthPt: P.uw, heightPt: P.uh }, margins: { xPt: P.mx, topPt: P.mt, bottomPt: P.mb },
+    press: { dy: P.press, unit: "pt", downMs: P.tDown, upMs: P.tUp, easing: P.ease },
+    light: { azimuthDeg: P.az, elevationDeg: P.el },
+    nineSlice: P.expMaster ? { order: "top right bottom left", px: slicePx, pt: slicePt, masterPt: [mw, mh] } : null,
+    cssExample: P.expMaster ? "border-image: url(cap-light-master.png) " + slicePx.join(" ") + " fill / " + slicePt.map((v) => v + "px").join(" ") + " stretch; (base-light-master.png sotto, stessa regola; premuto: transform: translateY(" + P.press + "px) sulla calotta)" : null,
+    label: { font: P.lweight + " " + P.lsize + "px Helvetica", mode: P.lmode, color: { light: P.light.lab, dark: P.dark.lab }, textShadow: { light: emb("light"), dark: emb("dark") }, textYOffsetPt: +(P.lsize * 0.04).toFixed(2), centerPt: { note: "centro faccia superiore, relativo alla cella", yFromTopPt: +(P.mt + P.bevT + (P.uh - P.mt - P.mb - P.bevT - P.bevB) / 2).toFixed(2) } },
+    colors: { light: { cap: P.light.cap, background: P.light.bg }, dark: { cap: P.dark.cap, background: P.dark.bg } },
+    files: list, params: P,
+  };
+  files.push({ name: "keycaps.json", data: new TextEncoder().encode(JSON.stringify(json, null, 2)) });
+  const blob = makeZip(files), url = URL.createObjectURL(blob), aEl = document.createElement("a"); aEl.href = url; aEl.download = "keycaps-kce1.zip"; document.body.appendChild(aEl); aEl.click(); aEl.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  note.textContent = "ZIP pronto: " + files.length + " file, " + Math.round(blob.size / 1024) + " KB.";
+}
+
+buildSide(); schedule();
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
+</script>
+</body>
+</html>
