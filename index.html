@@ -8,30 +8,54 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#000000">
 <style>
-:root { --bg: #fff; --ink: #000; font: 400 13px/16px "Helvetica Neue", Helvetica, Arial, sans-serif; }
-body[data-theme="dark"] { --bg: #000; --ink: #fff; }
+:root { --surface: #fff; --ink: #000; --on-ink: #fff; --line: var(--ink); --surface-inverse: var(--ink); --ink-inverse: var(--on-ink);
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+  --border-hairline: 1px; --control-height: 28px; --control-pad-x: 8px; --fader-cursor: 3px; --toggle-w: 36px; --toggle-h: 18px; --toggle-knob: 12px; --opacity-muted: .6;
+  font: 400 16px/22px var(--font-sans); }
+body[data-theme="dark"] { --surface: #000; --ink: #fff; --on-ink: #000; color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
-body { display: grid; grid-template-columns: 400px 1fr; }
+html, body { margin: 0; height: 100%; background: var(--surface); color: var(--ink); letter-spacing: 0; }
+body { display: grid; grid-template-columns: 420px 1fr; }
 button, select, input { font: inherit; color: var(--ink); }
-button { background: transparent; border: 1px solid var(--ink); padding: 4px 10px; cursor: pointer; border-radius: 0; }
-button:active, button.on { background: var(--ink); color: var(--bg); }
-select, input[type=number], input[type=text] { background: transparent; border: 1px solid var(--ink); padding: 2px 4px; border-radius: 0; }
-input[type=range] { accent-color: var(--ink); width: 100%; margin: 0; }
-input[type=color] { width: 44px; height: 22px; padding: 0; border: 1px solid var(--ink); background: transparent; }
-#side { overflow-y: auto; padding: 14px 14px 40px; height: 100vh; }
-#side h1 { font: 700 14px/16px inherit; margin: 0 0 4px; }
-#side h2 { font: 700 13px/16px inherit; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .04em; border-top: 1px solid var(--ink); padding-top: 8px; }
-.row { display: grid; grid-template-columns: 150px 1fr 56px; gap: 8px; align-items: center; margin: 5px 0; }
-.row.sel { grid-template-columns: 150px 1fr; }
-.row.col { grid-template-columns: 150px 1fr; }
-.row label { white-space: nowrap; }
-.row input[type=number] { width: 56px; }
-.note { opacity: .7; margin: 6px 0; }
-.btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
-#main { height: 100vh; overflow: auto; padding: 14px 20px 40px; }
-#bar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+.gz-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); height: var(--control-height); min-width: var(--control-height); padding: 0 var(--control-pad-x); font: 400 16px/1 var(--font-sans); color: var(--ink-inverse); background: var(--surface-inverse); border: var(--border-hairline) solid var(--line); border-radius: 0; cursor: pointer; white-space: nowrap; }
+.gz-btn:hover { background: var(--surface); color: var(--ink); }
+.gz-btn:active { background: var(--surface); color: var(--ink); outline: var(--border-hairline) solid currentColor; outline-offset: -4px; }
+.gz-btn--secondary { background: var(--surface); color: var(--ink); }
+.gz-btn--secondary:hover, .gz-btn--secondary:active { background: var(--surface-inverse); color: var(--ink-inverse); }
+.gz-btn[aria-pressed="true"] { background: var(--surface-inverse); color: var(--ink-inverse); }
+.gz-btn:focus-visible, input:focus-visible, select:focus-visible { outline: var(--border-hairline) solid var(--ink); outline-offset: 2px; }
+#side { overflow-y: auto; padding: var(--space-3); height: 100vh; }
+.gz-title { font: 400 16px/22px var(--font-sans); margin: 0 0 var(--space-2); }
+.gz-note { font: italic 400 16px/22px var(--font-sans); margin: var(--space-2) 0; }
+.gz-head { display: flex; align-items: center; justify-content: space-between; height: var(--control-height); padding: 0 var(--space-1); border: var(--border-hairline) solid var(--line); margin-top: var(--space-4); }
+.gz-head i { font-style: italic; }
+.gz-fader { display: grid; grid-template-columns: 17ch minmax(0, 1fr) 7ch; align-items: center; gap: var(--space-2); height: var(--control-height); padding: 0 var(--space-1); border: var(--border-hairline) solid var(--line); border-top: 0; background: var(--surface); }
+.gz-fader.two { grid-template-columns: 17ch minmax(0, 1fr); }
+.gz-fader__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gz-fader__value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gz-fader__rail { position: relative; align-self: stretch; }
+.gz-fader input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+.gz-fader input[type="range"]::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.gz-fader input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: var(--fader-cursor); height: var(--control-height); background: var(--ink); border: 0; border-radius: 0; }
+.gz-fader input[type="range"]::-moz-range-track { height: 100%; background: transparent; }
+.gz-fader input[type="range"]::-moz-range-thumb { width: var(--fader-cursor); height: var(--control-height); background: var(--ink); border: 0; border-radius: 0; }
+.gz-select { position: relative; align-self: stretch; }
+.gz-select select { width: 100%; height: 100%; padding: 0 calc(var(--space-3) + var(--space-2)) 0 0; background: transparent; border: 0; border-radius: 0; -webkit-appearance: none; appearance: none; cursor: pointer; text-align: right; text-align-last: right; font: 400 16px/1 var(--font-sans); }
+.gz-select::after { content: ""; position: absolute; right: 2px; top: 50%; width: 5px; height: 5px; margin-top: -5px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); transform: rotate(45deg); pointer-events: none; }
+.gz-select option { background: var(--surface); color: var(--ink); }
+.gz-toggle input { -webkit-appearance: none; appearance: none; position: relative; margin: 0; justify-self: end; width: var(--toggle-w); height: var(--toggle-h); background: var(--surface); border: var(--border-hairline) solid var(--line); border-radius: 9999px; cursor: pointer; }
+.gz-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: var(--toggle-knob); height: var(--toggle-knob); border-radius: 9999px; background: var(--ink); }
+.gz-toggle input:checked { background: var(--surface-inverse); }
+.gz-toggle input:checked::after { left: calc(var(--toggle-w) - var(--toggle-knob) - 4px); background: var(--ink-inverse); }
+@media (prefers-reduced-motion: no-preference) { .gz-toggle input::after { transition: left 120ms ease-out; } }
+.gz-color { justify-self: end; display: flex; gap: var(--space-2); align-items: center; }
+.gz-color input { width: 40px; height: 18px; padding: 0; border: var(--border-hairline) solid var(--line); background: none; border-radius: 0; cursor: pointer; }
+.gz-info { height: auto; min-height: var(--control-height); padding: var(--space-1); display: block; }
+.gz-btns { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-3) 0; }
+#main { height: 100vh; overflow: auto; padding: var(--space-3) var(--space-5) 40px; }
+#bar { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-4); }
 #bar .sp { flex: 1; }
+#bar .gz-fader { width: 190px; grid-template-columns: 1fr; border: var(--border-hairline) solid var(--line); }
 #stage { display: flex; gap: 40px; padding: 22px 28px 14px; margin-bottom: 18px; align-items: flex-start; }
 #stage .cell { text-align: center; }
 #stage .cap { margin-top: 8px; }
@@ -39,20 +63,20 @@ input[type=color] { width: 44px; height: 22px; padding: 0; border: 1px solid var
 .kk canvas { position: absolute; left: 0; top: 0; display: block; }
 .kk canvas.cp { will-change: transform; }
 #kbwrap { padding: 16px 20px 20px; display: inline-block; }
-#ed { white-space: pre-wrap; font: 400 16px/20px "Helvetica Neue", Helvetica, Arial, sans-serif; min-height: 44px; margin-bottom: 14px; padding: 0 2px; }
+#ed { white-space: pre-wrap; font: 400 16px/20px var(--font-sans); min-height: 44px; margin-bottom: 14px; padding: 0 2px; }
 #ed i { display: inline-block; width: 1px; height: 16px; background: currentColor; vertical-align: -2px; }
 .krow { display: flex; }
-.stat { opacity: .6; }
+.stat { font-style: italic; }
 </style>
 </head>
 <body data-theme="light">
 <div id="side"></div>
 <div id="main">
   <div id="bar">
-    <button id="thL">CHIARO</button><button id="thD">SCURO</button>
+    <button id="thL" class="gz-btn gz-btn--secondary">CHIARO</button><button id="thD" class="gz-btn gz-btn--secondary">SCURO</button>
     <span class="sp"></span>
     <span class="stat" id="stat"></span>
-    <label>anteprima <select id="zoom"><option value="1">100%</option><option value="1.5">150%</option></select></label>
+    <div class="gz-fader"><div class="gz-select"><select id="zoom"><option value="1">Anteprima 100%</option><option value="1.5">Anteprima 150%</option></select></div></div>
   </div>
   <div id="stage"></div>
   <div id="kbwrap"><div id="ed"></div><div id="kb"></div></div>
@@ -66,7 +90,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
 
 /* ============ Parametri ============ */
 const DEF = {
-  uw: 74, uh: 54, mx: 2.5, mt: 2, mb: 5, radius: 7,
+  uw: 71, uh: 59, baseMode: "none", mx: 2.5, mt: 2, mb: 5, radius: 7,
   bevS: 4, bevT: 3, bevB: 7, bevH: 3, shoulder: 0.6, dish: 1.2, dishSph: 0.35,
   az: 315, el: 50, amb: 0.45, shin: 12,
   grain: 0.5, grainSize: 0.35, seed: 7,
@@ -78,8 +102,8 @@ const DEF = {
   dark: { cap: "#1d1d1d", lab: "#f2f2f2", bg: "#000000", well: "#060606", contrast: 1.3, spec: 0.3 },
 };
 let P = JSON.parse(JSON.stringify(DEF));
-(function load() { const s = store.get("kce-p", null); if (s) merge(P, s); })();
-function merge(dst, src) { for (const k in src) { if (src[k] && typeof src[k] === "object") { dst[k] = dst[k] || {}; merge(dst[k], src[k]); } else if (k in dst || k === "light" || k === "dark") dst[k] = src[k]; } }
+(function load() { const s = store.get("kce-p", null); if (s) merge(P, s); P.uw = DEF.uw; P.uh = DEF.uh; })();
+function merge(dst, src) { for (const k in src) { if (k === "uw" || k === "uh") continue; if (src[k] && typeof src[k] === "object") { dst[k] = dst[k] || {}; merge(dst[k], src[k]); } else if (k in dst || k === "light" || k === "dark") dst[k] = src[k]; } }
 let TH = store.get("kce-th", "light");
 
 /* ============ Rumore PBT (tile) ============ */
@@ -194,11 +218,13 @@ function renderCap(wPt, hPt, S, th, lab, seedOff) {
 }
 function rrPath(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function renderBase(wPt, hPt, S, th) {
+  const mode = P.baseMode;
   const T = P[th], W = Math.round(wPt * S), H = Math.round(hPt * S), c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
   const x0 = P.mx * S, y0 = P.mt * S, fw = W - 2 * P.mx * S, fh = H - (P.mt + P.mb) * S, r = Math.min(P.radius * S, fw / 2, fh / 2);
   const a = P.az * Math.PI / 180, lx = Math.sin(a), ly = -Math.cos(a);
   g.save(); g.shadowColor = "rgba(0,0,0," + P.shAmt + ")"; g.shadowBlur = P.shBlur * S; g.shadowOffsetX = -lx * P.shDist * S + 20000; g.shadowOffsetY = -ly * P.shDist * S;
   g.fillStyle = "#000"; g.translate(-20000, 0); rrPath(g, x0, y0, fw, fh, r); g.fill(); g.restore();
+  if (mode === "shadow") return c;
   const gr = 0.4 * S; g.save(); rrPath(g, x0 - gr, y0 - gr, fw + 2 * gr, fh + 2 * gr, r + gr); g.fillStyle = T.well; g.fill(); g.clip();
   const grad = g.createLinearGradient(0, y0, 0, y0 + 8 * S); grad.addColorStop(0, "rgba(0,0,0,.45)"); grad.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = grad; g.fillRect(0, y0, W, 8 * S); g.restore();
@@ -212,7 +238,7 @@ function labId(l) { return l.type + (l.text || "") + (l.fill ? "f" : ""); }
 function getKey(wPt, hPt, lab, th) {
   const key = [th, wPt.toFixed(2), hPt, labId(lab)].join("|");
   let v = kcache.get(key);
-  if (!v) { v = { cap: renderCap(wPt, hPt, SP(), th, lab, (kcache.size * 7 + 3)), base: renderBase(wPt, hPt, SP(), th) }; kcache.set(key, v); }
+  if (!v) { v = { cap: renderCap(wPt, hPt, SP(), th, lab, (kcache.size * 7 + 3)), base: P.baseMode === "none" ? null : renderBase(wPt, hPt, SP(), th) }; kcache.set(key, v); }
   return v;
 }
 
@@ -239,7 +265,9 @@ function setDown(el, down) {
 }
 function fillKey(el, wPt, hPt, lab) {
   const v = getKey(wPt, hPt, lab, TH), dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (!v.base) { const o = el.querySelector("canvas.bs"); if (o) o.remove(); }
   for (const [cls, src] of [["bs", v.base], ["cp", v.cap]]) {
+    if (!src) continue;
     let c = el.querySelector("canvas." + cls); if (!c) { c = document.createElement("canvas"); c.className = cls; el.appendChild(c); }
     c.width = src.width; c.height = src.height; c.style.width = (src.width / dpr) + "px"; c.style.height = (src.height / dpr) + "px";
     c.getContext("2d").drawImage(src, 0, 0);
@@ -306,58 +334,64 @@ function schedule() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0;
 function renderAll() {
   const t0 = performance.now(); kcache.clear(); document.body.dataset.theme = TH; store.set("kce-p", P); store.set("kce-th", TH);
   drawStage(); buildKb();
-  $("thL").classList.toggle("on", TH === "light"); $("thD").classList.toggle("on", TH === "dark");
+  $("thL").setAttribute("aria-pressed", TH === "light"); $("thD").setAttribute("aria-pressed", TH === "dark");
   $("stat").textContent = "render " + Math.round(performance.now() - t0) + " ms" + (P.press > P.mb + 0.01 ? " · affondamento > margine basso: il tasto verrà tagliato" : "");
 }
 
 /* ============ Pannello comandi ============ */
+const fmt = (v) => String(+(+v).toFixed(2));
+function fader(parent, label, valueEl) { const row = document.createElement("div"); row.className = "gz-fader"; row.innerHTML = '<span class="gz-fader__label"></span><div class="gz-fader__rail"></div><span class="gz-fader__value"></span>'; row.firstChild.textContent = label; parent.appendChild(row); return row; }
 function slider(parent, label, k, min, max, step, th) {
-  const row = document.createElement("div"); row.className = "row"; const get = () => (th ? P[TH][k] : P[k]), set = (v) => { if (th) P[TH][k] = v; else P[k] = v; };
-  row.innerHTML = "<label></label><input type=range><input type=number>"; row.firstChild.textContent = label;
-  const r = row.children[1], n = row.children[2]; r.min = n.min = min; r.max = n.max = max; r.step = n.step = step; r.value = n.value = get();
-  const on = (src) => { const v = parseFloat(src.value); if (isNaN(v)) return; set(v); r.value = n.value = v; schedule(); };
-  r.addEventListener("input", () => on(r)); n.addEventListener("change", () => on(n)); parent.appendChild(row); row._refresh = () => { r.value = n.value = get(); }; return row;
+  const row = fader(parent, label), rail = row.children[1], val = row.children[2], get = () => (th ? P[TH][k] : P[k]), set = (v) => { if (th) P[TH][k] = v; else P[k] = v; };
+  const r = document.createElement("input"); r.type = "range"; r.min = min; r.max = max; r.step = step; r.value = get(); rail.appendChild(r); val.textContent = fmt(get());
+  r.addEventListener("input", () => { const v = parseFloat(r.value); set(v); val.textContent = fmt(v); schedule(); });
+  rail.addEventListener("wheel", (e) => { e.preventDefault(); const d = (e.deltaY < 0 ? 1 : -1) * step; r.value = clamp(parseFloat(r.value) + d, min, max); r.dispatchEvent(new Event("input")); }, { passive: false });
+  return row;
 }
 function select(parent, label, k, opts) {
-  const row = document.createElement("div"); row.className = "row sel"; row.innerHTML = "<label></label><select></select>"; row.firstChild.textContent = label;
-  const s = row.children[1]; opts.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o); }); s.value = P[k];
-  s.addEventListener("change", () => { P[k] = s.value; schedule(); }); parent.appendChild(row); return row;
+  const row = fader(parent, label); row.className = "gz-fader two"; row.removeChild(row.children[2]);
+  const w = document.createElement("div"); w.className = "gz-select"; const s = document.createElement("select"); w.appendChild(s); row.replaceChild(w, row.children[1]);
+  opts.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o); }); s.value = P[k];
+  s.addEventListener("change", () => { P[k] = s.value; schedule(); }); return row;
 }
 function colorRow(parent, label, k) {
-  const row = document.createElement("div"); row.className = "row col"; row.innerHTML = "<label></label><input type=color>"; row.firstChild.textContent = label;
-  const c = row.children[1]; c.value = P[TH][k]; c.addEventListener("input", () => { P[TH][k] = c.value; schedule(); }); row._refresh = () => { c.value = P[TH][k]; }; parent.appendChild(row); return row;
+  const row = fader(parent, label); row.className = "gz-fader two"; row.removeChild(row.children[2]);
+  const w = document.createElement("div"); w.className = "gz-color"; const t = document.createElement("span"), c = document.createElement("input"); c.type = "color"; c.value = P[TH][k]; t.textContent = c.value; w.append(t, c); row.replaceChild(w, row.children[1]);
+  c.addEventListener("input", () => { P[TH][k] = c.value; t.textContent = c.value; schedule(); }); return row;
 }
 function check(parent, label, k) {
-  const row = document.createElement("div"); row.className = "row col"; row.innerHTML = "<label></label><input type=checkbox style='justify-self:start'>"; row.firstChild.textContent = label;
-  const c = row.children[1]; c.checked = !!P[k]; c.addEventListener("change", () => { P[k] = c.checked; schedule(); }); parent.appendChild(row); return row;
+  const row = fader(parent, label); row.className = "gz-fader two gz-toggle"; row.removeChild(row.children[2]);
+  const c = document.createElement("input"); c.type = "checkbox"; c.checked = !!P[k]; row.replaceChild(c, row.children[1]); c.addEventListener("change", () => { P[k] = c.checked; schedule(); }); return row;
 }
 const themed = [];
 function buildSide() {
   const s = $("side"); s.innerHTML = ""; themed.length = 0;
-  const h = (t) => { const e = document.createElement("h2"); e.textContent = t; s.appendChild(e); };
-  const t = document.createElement("h1"); t.textContent = "KCE-1 · editor keycap"; s.appendChild(t);
-  const n = document.createElement("div"); n.className = "note"; n.textContent = "Solo desktop. Tutto locale. Modelli il tasto, provi la pressione, esporti uno ZIP per JRN-1."; s.appendChild(n);
-  h("Dimensione"); slider(s, "Larghezza unità pt", "uw", 40, 120, 1); slider(s, "Altezza tasto pt", "uh", 30, 90, 1);
+  const h = (t, aside) => { const e = document.createElement("div"); e.className = "gz-head"; e.innerHTML = "<span></span><i></i>"; e.firstChild.textContent = t; e.lastChild.textContent = aside || ""; s.appendChild(e); };
+  const t = document.createElement("div"); t.className = "gz-title"; t.textContent = "KCE-1 · editor keycap"; s.appendChild(t);
+  const n = document.createElement("div"); n.className = "gz-note"; n.textContent = "Solo desktop. Tutto locale."; s.appendChild(n);
+  h("Dimensione", "da iPhone");
+  const info = document.createElement("div"); info.className = "gz-fader gz-info"; info.textContent = "Tasto " + P.uw + " × " + P.uh + " pt: dettato da iPhone 12 mini in orizzontale (tastiera 712 × 241 pt, 10 tasti per riga). Non modificabile."; s.appendChild(info);
   slider(s, "Margine laterale", "mx", 0, 8, 0.25); slider(s, "Margine alto", "mt", 0, 8, 0.25); slider(s, "Margine basso", "mb", 0, 12, 0.25);
   h("Forma"); slider(s, "Raggio angoli", "radius", 0, 20, 0.5);
   slider(s, "Smusso laterale", "bevS", 0.5, 12, 0.25); slider(s, "Smusso alto", "bevT", 0.5, 12, 0.25); slider(s, "Fianco (basso)", "bevB", 0.5, 16, 0.25);
-  slider(s, "Altezza smusso", "bevH", 0, 10, 0.1); slider(s, "Spalla (liscia/tonda)", "shoulder", 0, 1, 0.05);
-  slider(s, "Concavità", "dish", 0, 5, 0.1); slider(s, "Concavità: cilindro→sfera", "dishSph", 0, 1, 0.05);
+  slider(s, "Altezza smusso", "bevH", 0, 10, 0.1); slider(s, "Spalla liscia/tonda", "shoulder", 0, 1, 0.05);
+  slider(s, "Concavità", "dish", 0, 5, 0.1); slider(s, "Cilindro/sfera", "dishSph", 0, 1, 0.05);
   h("Luce"); slider(s, "Direzione °", "az", 0, 359, 1); slider(s, "Elevazione °", "el", 15, 85, 1); slider(s, "Luce ambiente", "amb", 0, 0.9, 0.01);
-  slider(s, "Lucentezza (ampia→stretta)", "shin", 2, 60, 1);
-  let r = slider(s, "Contrasto", "contrast", 0.2, 3, 0.05, true); themed.push(r); r = slider(s, "Riflesso", "spec", 0, 1, 0.01, true); themed.push(r);
+  slider(s, "Lucentezza", "shin", 2, 60, 1);
+  slider(s, "Contrasto", "contrast", 0.2, 3, 0.05, true); slider(s, "Riflesso", "spec", 0, 1, 0.01, true);
   h("Texture PBT"); slider(s, "Quantità", "grain", 0, 1, 0.01); slider(s, "Grana pt", "grainSize", 0.15, 1.2, 0.05); slider(s, "Seme", "seed", 0, 99, 1);
-  h("Etichetta (Helvetica)"); select(s, "Modo", "lmode", [["print", "Stampata"], ["emboss", "In rilievo"], ["deboss", "Incisa"], ["none", "Nessuna"]]);
+  h("Etichetta", "Helvetica"); select(s, "Modo", "lmode", [["print", "Stampata"], ["emboss", "In rilievo"], ["deboss", "Incisa"], ["none", "Nessuna"]]);
   slider(s, "Dimensione pt", "lsize", 8, 36, 0.5); select(s, "Peso", "lweight", [["300", "Light"], ["400", "Regular"], ["500", "Medium"], ["700", "Bold"]]); slider(s, "Altezza rilievo pt", "lh", 0.1, 1.5, 0.05);
-  themed.push(colorRow(s, "Colore stampa", "lab"));
-  h("Colori (tema in modifica)"); themed.push(colorRow(s, "Tasto", "cap")); themed.push(colorRow(s, "Pozzetto", "well")); themed.push(colorRow(s, "Sfondo", "bg"));
-  h("Ombra"); slider(s, "Intensità", "shAmt", 0, 1, 0.01); slider(s, "Sfocatura pt", "shBlur", 0, 10, 0.25); slider(s, "Distanza pt", "shDist", 0, 6, 0.25);
+  colorRow(s, "Colore stampa", "lab");
+  h("Colori", TH === "light" ? "chiaro" : "scuro"); colorRow(s, "Tasto", "cap"); colorRow(s, "Pozzetto", "well"); colorRow(s, "Sfondo", "bg");
+  h("Base sotto il tasto"); select(s, "Base", "baseMode", [["none", "Nessuna"], ["shadow", "Solo ombra"], ["full", "Pozzetto e ombra"]]);
+  slider(s, "Ombra intensità", "shAmt", 0, 1, 0.01); slider(s, "Ombra sfocatura pt", "shBlur", 0, 10, 0.25); slider(s, "Ombra distanza pt", "shDist", 0, 6, 0.25);
   h("Pressione"); slider(s, "Affondamento pt", "press", 0, 8, 0.25); slider(s, "Durata giù ms", "tDown", 0, 300, 5); slider(s, "Durata su ms", "tUp", 0, 400, 5);
-  select(s, "Curva", "ease", [["cubic-bezier(.2,.8,.2,1)", "Frenata"], ["linear", "Lineare"], ["ease-in-out", "Dolce"], ["cubic-bezier(.3,1.6,.5,1)", "Rimbalzo"]]); check(s, "Tieni premuti i tasti", "hold");
+  select(s, "Curva", "ease", [["cubic-bezier(.2,.8,.2,1)", "Frenata"], ["linear", "Lineare"], ["ease-in-out", "Dolce"], ["cubic-bezier(.3,1.6,.5,1)", "Rimbalzo"]]); check(s, "Tasti tenuti premuti", "hold");
   h("Esporta ZIP"); select(s, "Risoluzione", "expScale", [["2", "2x"], ["3", "3x"]]);
   check(s, "Master a 9 parti", "expMaster"); check(s, "Tasto 1 unità", "exp1"); check(s, "Tasto 1,5 unità", "exp15"); check(s, "Tasto 6 unità", "exp6");
-  const b = document.createElement("div"); b.className = "btns"; b.innerHTML = "<button id=bz>SCARICA ZIP</button><button id=bl>CARICA IMPOSTAZIONI</button><button id=br>RIPRISTINA</button><input id=fl type=file accept='.json' hidden>"; s.appendChild(b);
-  const m = document.createElement("div"); m.className = "note"; m.id = "exnote"; s.appendChild(m);
+  const b = document.createElement("div"); b.className = "gz-btns"; b.innerHTML = "<button id=bz class=gz-btn>SCARICA ZIP</button><button id=bl class='gz-btn gz-btn--secondary'>CARICA</button><button id=br class='gz-btn gz-btn--secondary'>RIPRISTINA</button><input id=fl type=file accept='.json' hidden>"; s.appendChild(b);
+  const m = document.createElement("div"); m.className = "gz-note"; m.id = "exnote"; s.appendChild(m);
   $("bz").onclick = exportZip; $("bl").onclick = () => $("fl").click(); $("br").onclick = () => { P = JSON.parse(JSON.stringify(DEF)); buildSide(); schedule(); };
   $("fl").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); merge(P, j.params || j); buildSide(); schedule(); } catch (err) { alert("File non valido"); } };
 }
@@ -390,21 +424,21 @@ async function exportZip() {
   const files = [], list = [], a = P.az * Math.PI / 180, lx = Math.sin(a), ly = -Math.cos(a), o = Math.max(0.5, P.lh * 0.9);
   const oldS = SP;
   for (const th of ["light", "dark"]) for (const sz of sizes) {
-    const cap = renderCap(sz.w, sz.h, S, th, { type: "none" }, 11), base = renderBase(sz.w, sz.h, S, th);
-    const fc = "cap-" + th + "-" + sz.id + ".png", fb = "base-" + th + "-" + sz.id + ".png";
-    files.push({ name: fc, data: await toPng(cap) }, { name: fb, data: await toPng(base) });
+    const cap = renderCap(sz.w, sz.h, S, th, { type: "none" }, 11), base = P.baseMode === "none" ? null : renderBase(sz.w, sz.h, S, th);
+    const fc = "cap-" + th + "-" + sz.id + ".png", fb = base ? "base-" + th + "-" + sz.id + ".png" : null;
+    files.push({ name: fc, data: await toPng(cap) }); if (base) files.push({ name: fb, data: await toPng(base) });
     list.push({ theme: th, size: sz.id, cap: fc, base: fb, px: [cap.width, cap.height], pt: [+(cap.width / S).toFixed(2), +(cap.height / S).toFixed(2)], nineSlice: !!sz.nine });
   }
   const emb = (th) => { const sg = P.lmode === "deboss" ? -1 : 1; return P.lmode === "emboss" || P.lmode === "deboss" ? (lx * o * sg).toFixed(2) + "px " + (ly * o * sg).toFixed(2) + "px 0 rgba(255,255,255," + (th === "dark" ? 0.28 : 0.85) + "), " + (-lx * o * sg).toFixed(2) + "px " + (-ly * o * sg).toFixed(2) + "px 0 rgba(0,0,0," + (th === "dark" ? 0.9 : 0.35) + ")" : "none"; };
   const slicePx = [st, sx, sb, sx].map((v) => Math.round(v * S)), slicePt = slicePx.map((v) => +(v / S).toFixed(3));
   const json = {
     name: "KCE-1 keycaps", version: 1, generated: new Date().toISOString().slice(0, 10),
-    scale: S, note: "Le immagini cap-* sono la calotta, base-* il pozzetto/ombra fisso sotto. Stessa dimensione: sovrapporle. Premuto = spostare la calotta in basso di press.dy.",
+    scale: S, baseMode: P.baseMode, note: "cap-* = calotta; base-* (solo se baseMode non è none) = ombra/pozzetto fisso sotto, stessa dimensione: sovrapporle. Premuto = spostare la calotta in basso di press.dy; se non c'è base si muove solo il tasto.",
     unit: { widthPt: P.uw, heightPt: P.uh }, margins: { xPt: P.mx, topPt: P.mt, bottomPt: P.mb },
     press: { dy: P.press, unit: "pt", downMs: P.tDown, upMs: P.tUp, easing: P.ease },
     light: { azimuthDeg: P.az, elevationDeg: P.el },
     nineSlice: P.expMaster ? { order: "top right bottom left", px: slicePx, pt: slicePt, masterPt: [mw, mh] } : null,
-    cssExample: P.expMaster ? "border-image: url(cap-light-master.png) " + slicePx.join(" ") + " fill / " + slicePt.map((v) => v + "px").join(" ") + " stretch; (base-light-master.png sotto, stessa regola; premuto: transform: translateY(" + P.press + "px) sulla calotta)" : null,
+    cssExample: P.expMaster ? "border-image: url(cap-light-master.png) " + slicePx.join(" ") + " fill / " + slicePt.map((v) => v + "px").join(" ") + " stretch; (se c'è base-light-master.png sotto, stessa regola; premuto: transform: translateY(" + P.press + "px) sulla calotta)" : null,
     label: { font: P.lweight + " " + P.lsize + "px Helvetica", mode: P.lmode, color: { light: P.light.lab, dark: P.dark.lab }, textShadow: { light: emb("light"), dark: emb("dark") }, textYOffsetPt: +(P.lsize * 0.04).toFixed(2), centerPt: { note: "centro faccia superiore, relativo alla cella", yFromTopPt: +(P.mt + P.bevT + (P.uh - P.mt - P.mb - P.bevT - P.bevB) / 2).toFixed(2) } },
     colors: { light: { cap: P.light.cap, background: P.light.bg }, dark: { cap: P.dark.cap, background: P.dark.bg } },
     files: list, params: P,
