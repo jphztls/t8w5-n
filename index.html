@@ -12,7 +12,7 @@
   --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
   --border-hairline: 1px; --control-height: 28px; --control-pad-x: 8px; --fader-cursor: 3px; --toggle-w: 36px; --toggle-h: 18px; --toggle-knob: 12px; --opacity-muted: .6;
   font: 400 16px/22px var(--font-sans); }
-body[data-theme="dark"] { --surface: #000; --ink: #fff; --on-ink: #000; color-scheme: dark; }
+body[data-theme="dark"] { --surface: #000; --ink: #fff; --on-ink: #000; --line: #fff; --surface-inverse: #fff; --ink-inverse: #000; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--surface); color: var(--ink); letter-spacing: 0; }
 body { display: grid; grid-template-columns: 420px 1fr; }
@@ -94,12 +94,12 @@ const DEF = {
   bevS: 4, bevT: 3, bevB: 7, bevH: 3, shoulder: 0.6, dish: 1.2, dishSph: 0.35,
   az: 315, el: 50, amb: 0.45, shin: 12,
   grain: 0.5, grainSize: 0.35, seed: 7,
-  lmode: "print", lsize: 20, lweight: "400", lh: 0.5,
+  lmode: "print", lsize: 16, lweight: "400", lh: 0.5,
   shAmt: 0.35, shBlur: 3, shDist: 1.5,
   press: 3, tDown: 40, tUp: 110, ease: "cubic-bezier(.2,.8,.2,1)", hold: false,
   expScale: 3, expMaster: true, exp1: true, exp15: true, exp6: true,
   light: { cap: "#ececec", lab: "#111111", bg: "#ffffff", well: "#b4b4b4", contrast: 1, spec: 0.25 },
-  dark: { cap: "#1d1d1d", lab: "#f2f2f2", bg: "#000000", well: "#060606", contrast: 1.3, spec: 0.3 },
+  dark: { cap: "#171717", lab: "#f2f2f2", bg: "#000000", well: "#060606", contrast: 1.3, spec: 0.3 },
 };
 let P = JSON.parse(JSON.stringify(DEF));
 (function load() { const s = store.get("kce-p", null); if (s) merge(P, s); P.uw = DEF.uw; P.uh = DEF.uh; })();
@@ -124,30 +124,21 @@ function grainTile(S) {
 }
 
 /* ============ Etichette ============ */
-const ICON = {
-  "⇧": { w: 30, h: 20, d: "M9.5 18.5 V10.5 H3.5 L15 1.5 L26.5 10.5 H20.5 V18.5 Z" },
-  "⌫": { w: 40, h: 20, d: "M10.5 1.5 H38.5 V18.5 H10.5 L1.5 10 Z M19.5 6 L28.5 14 M28.5 6 L19.5 14" },
-  "⏎": { w: 36, h: 20, d: "M34.5 1.5 V12.5 H3.5 M9.5 6.5 L3.5 12.5 L9.5 18.5" },
-};
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
-const EMOJI = /\p{Emoji_Presentation}|️/u;
 function boxBlur(a, w, h, r) {
   const t = new Float32Array(a.length), n = 2 * r + 1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -r; k <= r; k++) s += a[y * w + clamp(x + k, 0, w - 1)]; t[y * w + x] = s / n; }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -r; k <= r; k++) s += t[clamp(y + k, 0, h - 1) * w + x]; a[y * w + x] = s / n; }
 }
-/* lab: { type: "none"|"text"|"icon"|"emoji", text, fill } */
+/* lab = { items: [{ t, size(pt), ax: c|l|r, ay: c|t|b, dx, dy (pt), a (opacità), ul (sottolineato 0/1/2) }] } */
 function drawLabelMask(W, H, S, lab, cx, cy) {
-  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-  g.fillStyle = "#fff"; g.strokeStyle = "#fff";
-  if (lab.type === "text") {
-    const small = [...lab.text].length > 1;
-    g.font = P.lweight + " " + (P.lsize * (small ? 0.75 : 1) * S) + "px " + FONT; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(lab.text, cx, cy + P.lsize * S * 0.04);
-  } else if (lab.type === "icon") {
-    const ic = ICON[lab.text], ih = P.lsize * S * 0.8, sc = ih / 20;
-    g.save(); g.translate(cx - ic.w * sc / 2, cy - ih / 2); g.scale(sc, sc); g.lineWidth = Math.max(1, S * 1.1 * P.lsize / 20) / sc; g.lineJoin = "miter";
-    const p = new Path2D(ic.d); if (lab.fill) g.fill(p); g.stroke(p); g.restore();
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#fff";
+  for (const it of lab.items) {
+    g.globalAlpha = it.a; g.font = P.lweight + " " + (it.size * S) + "px " + FONT;
+    g.textAlign = it.ax === "c" ? "center" : it.ax === "l" ? "left" : "right"; g.textBaseline = it.ay === "c" ? "middle" : it.ay === "b" ? "bottom" : "top";
+    const x = it.ax === "c" ? cx : it.ax === "l" ? (it.dx || 0) * S : W + (it.dx || 0) * S, y = it.ay === "c" ? cy + it.size * S * 0.04 : it.ay === "b" ? H + (it.dy || 0) * S : (it.dy || 0) * S;
+    g.fillText(it.t, x, y);
+    if (it.ul) { const w = g.measureText(it.t).width; g.fillRect(x - w / 2, y + it.size * S * 0.52 + 2 * S, w, it.ul * S * 0.6); }
   }
   const d = g.getImageData(0, 0, W, H).data, m = new Float32Array(W * H);
   for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] / 255;
@@ -183,7 +174,7 @@ function renderCap(wPt, hPt, S, th, lab, seedOff) {
   }
   /* etichetta: maschera */
   let mask = null;
-  if (lab.type === "text" || lab.type === "icon") mask = drawLabelMask(W, H, S, lab, cx, cy);
+  if (lab.items && lab.items.length) mask = drawLabelMask(W, H, S, lab, cx, cy);
   if (mask && (P.lmode === "emboss" || P.lmode === "deboss")) {
     const sm = Float32Array.from(mask); boxBlur(sm, W, H, Math.max(1, Math.round(S * 0.35))); boxBlur(sm, W, H, Math.max(1, Math.round(S * 0.35)));
     const sg = (P.lmode === "emboss" ? 1 : -1) * P.lh * S;
@@ -213,7 +204,6 @@ function renderCap(wPt, hPt, S, th, lab, seedOff) {
     }
   }
   const c = document.createElement("canvas"); c.width = W; c.height = H; const cg = c.getContext("2d"); cg.putImageData(out, 0, 0);
-  if (lab.type === "emoji") { cg.font = (P.lsize * 0.9 * S) + "px " + FONT; cg.textAlign = "center"; cg.textBaseline = "middle"; cg.fillText(lab.text, cx, cy + P.lsize * S * 0.05); }
   return c;
 }
 function rrPath(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -234,7 +224,7 @@ function renderBase(wPt, hPt, S, th) {
 /* ============ Cache dei tasti (anteprima) ============ */
 const SP = () => Math.min(3, window.devicePixelRatio || 1) * ZOOM;
 let ZOOM = 1; const kcache = new Map(); let seedN = 0;
-function labId(l) { return l.type + (l.text || "") + (l.fill ? "f" : ""); }
+function labId(l) { return JSON.stringify(l.items); }
 function getKey(wPt, hPt, lab, th) {
   const key = [th, wPt.toFixed(2), hPt, labId(lab)].join("|");
   let v = kcache.get(key);
@@ -242,20 +232,18 @@ function getKey(wPt, hPt, lab, th) {
   return v;
 }
 
-/* ============ Tastiera di JRN-1 ============ */
-const PAGES = {
-  abc: [["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], ["a", "s", "d", "f", "g", "h", "j", "k", "l", "'"], ["⇧", "z", "x", "c", "v", "b", "n", "m", ",", "⌫"], ["123", "☺", " ", "⏎"]],
-  num: [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], ["à", "è", "é", "ì", "ò", "ù", "-", "/", ":", ";"], ["#+=", ".", "?", "!", "(", ")", "\"", "@", "€", "⌫"], ["ABC", "☺", " ", "⏎"]],
-  sym: [["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], ["_", "\\", "|", "~", "<", ">", "£", "&", "°", "…"], ["123", "•", "§", "→", "←", "✓", "×", "÷", "±", "⌫"], ["ABC", "☺", " ", "⏎"]],
-  emo: [["😀", "😂", "😊", "😍", "🤔", "😴", "😢", "😡", "👍", "🙏"], ["❤️", "🔥", "✨", "✅", "❌", "⭐", "☕", "🎵", "📌", "💡"], ["123", "📅", "⏰", "📷", "🎤", "📎", "→", "←", "✓", "⌫"], ["ABC", "☺", " ", "⏎"]],
-};
-const WIDE = { " ": 6 };   /* come JRN-1 v38: tutti i tasti 1 unità (flex-grow 1), spazio 6; ultima riga = 9 unità */
-let page = "abc", caps = 0, lastShift = 0, text = "";
-function labelFor(k) {
-  if (k === " ") return { type: "none" };
-  if (ICON[k]) return { type: "icon", text: k, fill: k === "⇧" && caps > 0 };
-  if (EMOJI.test(k)) return { type: "emoji", text: k };
-  return { type: "text", text: page === "abc" && caps && /^[a-z]$/.test(k) ? k.toUpperCase() : k };
+/* ============ Tastiera di JRN-1 (v43: fissa, legende fn in basso a sinistra, sym in alto a destra) ============ */
+const KB = [["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], ["a", "s", "d", "f", "g", "h", "j", "k", "l", "'"], ["Aa", "z", "x", "c", "v", "b", "n", "m", ",", "back"], ["fn", "SYM", " ", "return"]];
+const FN = { q: "1", w: "2", e: "3", r: "4", t: "5", y: "6", u: "7", i: "8", o: "9", p: "0", a: "à", s: "è", d: "é", f: "ì", g: "ò", h: "ù", j: "-", k: "/", l: ":", "'": ";", z: ".", x: "?", c: "!", v: "(", b: ")", n: "\"", m: "@", ",": "€" };
+const SYK = { q: ":)", w: ":(", e: ";)", r: ":D", t: ":P", y: "<3", u: "xD", i: ":/", o: ":O", p: "^^", a: "[", s: "]", d: "{", f: "}", g: "#", h: "%", j: "&", k: "*", l: "+", "'": "=", z: "_", x: "\\", c: "|", v: "~", b: "<", n: ">", m: "°", ",": "…" };
+const WIDE = { " ": 6 };   /* come JRN-1: tutti i tasti 1 unità, spazio 6; ultima riga = 9 unità */
+const M = { Aa: 0, fn: 0, SYM: 0 }, lastT = {}; let text = "";
+function itemsFor(k) {
+  const it = [], sz = P.lsize, main = k === " " ? "" : k === "SYM" ? "sym" : /^[a-z]$/.test(k) ? k.toUpperCase() : k;
+  if (main) it.push({ t: main, size: k.length > 1 ? sz * 0.875 : sz, ax: "c", ay: "c", a: /^[a-z]$/.test(k) ? 1 : 0.85, ul: M[k] || 0 });
+  if (FN[k]) it.push({ t: FN[k], size: sz * 0.875, ax: "l", ay: "b", dx: 14, dy: -15, a: 0.85 });
+  if (SYK[k]) it.push({ t: SYK[k], size: sz * 0.875, ax: "r", ay: "t", dx: -14, dy: 8, a: 0.85 });
+  return { items: it };
 }
 function pressTransform(down) { return "translateY(" + (down ? P.press * ZOOM : 0) + "px)"; }
 function setDown(el, down) {
@@ -277,7 +265,7 @@ function fillKey(el, wPt, hPt, lab) {
 }
 function buildKb() {
   const kb = $("kb"); kb.innerHTML = ""; const rowW = 10 * P.uw;
-  PAGES[page].forEach((row) => {
+  KB.forEach((row) => {
     const r = document.createElement("div"); r.className = "krow"; const sum = row.reduce((s, k) => s + (WIDE[k] || 1), 0);
     row.forEach((k) => { const el = document.createElement("div"); el.className = "kk"; el.dataset.k = k; el.dataset.w = rowW * (WIDE[k] || 1) / sum; r.appendChild(el); });
     kb.appendChild(r);
@@ -285,17 +273,23 @@ function buildKb() {
   drawKb();
 }
 function drawKb() {
-  for (const el of $("kb").querySelectorAll(".kk")) fillKey(el, +el.dataset.w, P.uh, labelFor(el.dataset.k));
+  for (const el of $("kb").querySelectorAll(".kk")) fillKey(el, +el.dataset.w, P.uh, itemsFor(el.dataset.k));
   $("ed").innerHTML = "";
   const t = document.createTextNode(text); $("ed").appendChild(t); const cur = document.createElement("i"); $("ed").appendChild(cur);
   $("kbwrap").style.background = P[TH].bg;
 }
 function press(k) {
-  if (k === "⇧") { const now = performance.now(); caps = caps ? (now - lastShift < 320 && caps === 1 ? 2 : 0) : 1; lastShift = now; drawKb(); return; }
-  if (["123", "ABC", "#+=", "☺"].includes(k)) { page = k === "123" ? "num" : k === "#+=" ? "sym" : k === "☺" ? (page === "emo" ? "abc" : "emo") : "abc"; buildKb(); return; }
-  if (k === "⌫") text = [...text].slice(0, -1).join(""); else if (k === "⏎") text += "\n";
-  else { let ch = k; if (page === "abc" && caps && /^[a-z]$/.test(k)) ch = k.toUpperCase(); text += ch; if (caps === 1) caps = 0; }
-  if (page === "abc" && caps !== 2) caps = (!text.trim() || /[.!?]\s+$/.test(text) || /\n$/.test(text)) ? 1 : 0;
+  const now = performance.now();
+  if (k === "Aa" || k === "fn" || k === "SYM") {
+    M[k] = M[k] ? (now - (lastT[k] || 0) < 320 && M[k] === 1 ? 2 : 0) : 1; lastT[k] = now;
+    if (M[k] && k !== "Aa") M[k === "fn" ? "SYM" : "fn"] = 0; drawKb(); return;
+  }
+  if (k === "back") text = [...text].slice(0, -1).join(""); else if (k === "return") text += "\n";
+  else {
+    let ch = k; if (M.fn && FN[k]) ch = FN[k]; else if (M.SYM && SYK[k]) ch = SYK[k]; else if (M.Aa && /^[a-z]$/.test(k)) ch = k.toUpperCase();
+    text += ch; if (M.fn === 1) M.fn = 0; if (M.SYM === 1) M.SYM = 0; if (M.Aa === 1) M.Aa = 0;
+  }
+  if (M.Aa !== 2) M.Aa = (!text.trim() || /[.!?]\s+$/.test(text) || /\n$/.test(text)) ? 1 : 0;
   drawKb();
 }
 let downEl = null;
@@ -306,7 +300,7 @@ $("kb").addEventListener("pointerdown", (e) => {
 document.addEventListener("pointerup", releaseDown); document.addEventListener("pointercancel", releaseDown);
 document.addEventListener("keydown", (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test((e.target.tagName || "")) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-  let k = e.key === "Backspace" ? "⌫" : e.key === "Enter" ? "⏎" : e.key === "Shift" ? "⇧" : e.key.length === 1 ? e.key.toLowerCase() : null; if (!k) return;
+  let k = e.key === "Backspace" ? "back" : e.key === "Enter" ? "return" : e.key === "Shift" ? "Aa" : e.key.length === 1 ? e.key.toLowerCase() : null; if (!k) return;
   if (e.key.length === 1 && e.key !== " " && e.key !== e.key.toLowerCase()) k = e.key.toLowerCase();
   const el = [...$("kb").querySelectorAll(".kk")].find((x) => x.dataset.k === k); if (!el) return; e.preventDefault(); setDown(el, true); press(k);
   const el2 = [...$("kb").querySelectorAll(".kk")].find((x) => x.dataset.k === k); if (el2) setDown(el2, true);
@@ -320,7 +314,7 @@ function drawStage() {
   [["normale", false, false], ["premuto", true, false], ["prova (clic)", false, true]].forEach(([name, held, live]) => {
     const cell = document.createElement("div"); cell.className = "cell"; const el = document.createElement("div"); el.className = "kk"; el.dataset.stage = "1";
     el.style.zoom = 1; cell.appendChild(el); const cap = document.createElement("div"); cap.className = "cap"; cap.textContent = name; cell.appendChild(cap); st.appendChild(cell);
-    fillKey(el, P.uw, P.uh, { type: "text", text: "a" });
+    fillKey(el, P.uw, P.uh, itemsFor("a"));
     const cp = el.querySelector("canvas.cp"); cp.style.transform = pressTransform(held);
     if (live) {
       el.addEventListener("pointerdown", (e) => { e.preventDefault(); setDown(el, true); const up = () => { setDown(el, false); document.removeEventListener("pointerup", up); }; document.addEventListener("pointerup", up); });
@@ -332,10 +326,11 @@ function drawStage() {
 let rq = 0;
 function schedule() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; renderAll(); }); }
 function renderAll() {
+  P.mb = P.mt;
   const t0 = performance.now(); kcache.clear(); document.body.dataset.theme = TH; store.set("kce-p", P); store.set("kce-th", TH);
   drawStage(); buildKb();
   $("thL").setAttribute("aria-pressed", TH === "light"); $("thD").setAttribute("aria-pressed", TH === "dark");
-  $("stat").textContent = "render " + Math.round(performance.now() - t0) + " ms" + (P.press > P.mb + 0.01 ? " · affondamento > margine basso: il tasto verrà tagliato" : "");
+  $("stat").textContent = "render " + Math.round(performance.now() - t0) + " ms";
 }
 
 /* ============ Pannello comandi ============ */
@@ -371,7 +366,7 @@ function buildSide() {
   const n = document.createElement("div"); n.className = "gz-note"; n.textContent = "Solo desktop. Tutto locale."; s.appendChild(n);
   h("Dimensione", "da iPhone");
   const info = document.createElement("div"); info.className = "gz-fader gz-info"; info.textContent = "Tasto " + P.uw + " × " + P.uh + " pt, misurato su iPhone 12 mini in orizzontale (JRN-1 v38). Non modificabile."; s.appendChild(info);
-  slider(s, "Margine laterale", "mx", 0, 8, 0.25); slider(s, "Margine alto", "mt", 0, 8, 0.25); slider(s, "Margine basso", "mb", 0, 12, 0.25);
+  slider(s, "Margine laterale", "mx", 0, 8, 0.25); slider(s, "Margine alto e basso", "mt", 0, 8, 0.25);
   h("Forma"); slider(s, "Raggio angoli", "radius", 0, 20, 0.5);
   slider(s, "Smusso laterale", "bevS", 0.5, 12, 0.25); slider(s, "Smusso alto", "bevT", 0.5, 12, 0.25); slider(s, "Fianco (basso)", "bevB", 0.5, 16, 0.25);
   slider(s, "Altezza smusso", "bevH", 0, 10, 0.1); slider(s, "Spalla liscia/tonda", "shoulder", 0, 1, 0.05);
@@ -416,6 +411,7 @@ function makeZip(files) {
 }
 const toPng = (c) => new Promise((res) => c.toBlob(async (b) => res(new Uint8Array(await b.arrayBuffer())), "image/png"));
 async function exportZip() {
+  P.mb = P.mt;
   const S = parseFloat(P.expScale), note = $("exnote"); note.textContent = "Genero…";
   const sx = P.mx + Math.max(P.radius, P.bevS) + 1, st = P.mt + Math.max(P.radius, P.bevT) + 1, sb = P.mb + Math.max(P.radius, P.bevB) + 1;
   const sizes = []; const mw = Math.max(P.uw, 2 * sx + 16), mh = Math.max(P.uh, st + sb + 12);
@@ -424,7 +420,7 @@ async function exportZip() {
   const files = [], list = [], a = P.az * Math.PI / 180, lx = Math.sin(a), ly = -Math.cos(a), o = Math.max(0.5, P.lh * 0.9);
   const oldS = SP;
   for (const th of ["light", "dark"]) for (const sz of sizes) {
-    const cap = renderCap(sz.w, sz.h, S, th, { type: "none" }, 11), base = P.baseMode === "none" ? null : renderBase(sz.w, sz.h, S, th);
+    const cap = renderCap(sz.w, sz.h, S, th, { items: [] }, 11), base = P.baseMode === "none" ? null : renderBase(sz.w, sz.h, S, th);
     const fc = "cap-" + th + "-" + sz.id + ".png", fb = base ? "base-" + th + "-" + sz.id + ".png" : null;
     files.push({ name: fc, data: await toPng(cap) }); if (base) files.push({ name: fb, data: await toPng(base) });
     list.push({ theme: th, size: sz.id, cap: fc, base: fb, px: [cap.width, cap.height], pt: [+(cap.width / S).toFixed(2), +(cap.height / S).toFixed(2)], nineSlice: !!sz.nine, use: sz.use || (sz.id === "1u" ? "lettere e tasti 1/10 della riga" : undefined) });
